@@ -2,7 +2,9 @@
 //
 // A card gathers everything about one lot onto a single sheet: what it is, the cold
 // storage it has had, the acid bath it was given, where it is in the forcing schedule
-// and how it hatched.
+// and how it hatched. Only some lots are given an acid bath, so the bath is an
+// optional pointer on the lot and every read of it has to be guarded; a card of a lot
+// that was never bathed still has to print, with the bath shown as absent.
 package card
 
 import (
@@ -42,22 +44,24 @@ type Bath struct {
 }
 
 // bathOf reads the acid bath half off a lot.
+//
+// A lot that was never bathed carries no bath record at all, so the pointer is
+// checked before anything is read off it and an absent bath is reported as such.
 func bathOf(lot model.Lot) Bath {
-	bath := Bath{
-		Given:        lot.Acided(),
-		Minutes:      lot.Acid.Minutes,
-		Gravity:      lot.Acid.Gravity,
-		TempDeci:     lot.Acid.TempDeci,
-		TempLabel:    model.DeciLabel(lot.Acid.TempDeci),
-		GravityLabel: gravityLabel(lot.Acid.Gravity),
+	if lot.Acid == nil {
+		return Bath{Given: false, Label: "未浸酸"}
 	}
-	if !bath.Given {
-		bath.Label = "未浸酸"
-		return bath
+	acid := *lot.Acid
+	return Bath{
+		Given:        true,
+		Minutes:      acid.Minutes,
+		Gravity:      acid.Gravity,
+		TempDeci:     acid.TempDeci,
+		TempLabel:    model.DeciLabel(acid.TempDeci),
+		GravityLabel: gravityLabel(acid.Gravity),
+		Label: "浸酸 " + itoa(acid.Minutes) + " 分钟，比重 " +
+			gravityLabel(acid.Gravity) + "，" + model.DeciLabel(acid.TempDeci),
 	}
-	bath.Label = "浸酸 " + itoa(bath.Minutes) + " 分钟，比重 " +
-		bath.GravityLabel + "，" + bath.TempLabel
-	return bath
 }
 
 // gravityLabel renders a specific gravity held in thousandths.
